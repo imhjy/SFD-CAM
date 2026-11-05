@@ -19,15 +19,6 @@ __all__ = {
 
 
 def build_dataset(hypes, train=True, fold=0):
-    """
-    创建数据集
-    Args:
-        hypes: 配置文件字典
-        train: 是否是训练模型
-        fold: 使用哪一折, fold=0表示默认
-    Returns:
-        需要的数据集
-    """
 
     dataset_name = hypes['dataset']['method']
     error_message = f"{dataset_name} 没有找到. " \

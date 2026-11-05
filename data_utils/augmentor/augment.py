@@ -8,22 +8,12 @@ import data_utils.augmentor.trans as T
 
 
 def check_foreground_area(target, threshold=0.05):
-    """
-    我们保证前景区域大于 threshold 才认为这是一个合格的样本
-    Args:
-        threshold: 阈值
-        target:
-    Returns:
-    """
     pixels_mask = ((target > 0) & (target < 255)).float()
 
-    # 计算值为255的像素总数
     pixels_num = pixels_mask.sum()
 
-    # 计算总像素数
     total_num = target.numel()
 
-    # 计算前景区域的比例
     return (pixels_num / total_num).item() >= threshold
 
 
@@ -33,9 +23,6 @@ class EnhanceGrayPresetTrain:
         self.threshold = threshold
         trans = [T.RandomCrop2(crop_size),
                  T.ToNumpy()]
-        # 随机高斯模糊 可能会降低精度
-        # trans.append(T.AddGaussianNoise(prob=gauss_prob))
-        # 随机旋转
         trans.append(T.RandomReflectRotate(angle=angle, prob=rotate_prob))
         trans.extend([
             T.ConvertToGrayscale(weights=weights),
@@ -85,14 +72,11 @@ class PolarPresetTrain:
             T.AddGaussianNoise(),
             T.RandomColorJitter(),
             T.RandomCropAndPad(),
-            # 随机旋转
             T.RandomReflectRotate(angle=angle, prob=rotate_prob),
             T.Clahe(),
-            # 伽玛校正
             T.GammaCorrection(),
             T.RandomHorizontalFlip(hflip_prob),
             T.RandomVerticalFlip(vflip_prob),
-            # 极坐标变换
             T.PolarTransform(),
             T.ToTensor(),
             T.Normalize(mean=mean, std=std),
@@ -109,16 +93,8 @@ class PolarPresetEval:
                  mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225), **kwargs):
         trans = [
             T.ToNumpy(),
-            # 随机高斯模糊 可能会降低精度
-            # trans.append(T.AddGaussianNoise(prob=gauss_prob))
-            # 随机旋转
-            # T.RandomReflectRotate(angle=angle, prob=rotate_prob),
             T.Clahe(),
-            # 伽玛校正
             T.GammaCorrection(),
-            # T.RandomHorizontalFlip(hflip_prob),
-            # T.RandomVerticalFlip(vflip_prob),
-            # 极坐标变换
             T.PolarTransform(),
             T.ToTensor(),
             T.Normalize(mean=mean, std=std),
@@ -135,18 +111,14 @@ class PolarPresetTrain2:
                  mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225), calc_size=480, **kwargs):
         trans = [
             T.ToNumpy(),
-            # T.RandomCrop2(calc_size),
             T.AddGaussianNoise(),
             T.RandomColorJitter(),
             T.RandomCropAndPad(),
-            # 随机旋转
             T.RandomReflectRotate(angle=angle, prob=rotate_prob),
             T.Clahe(),
-            # 伽玛校正
             T.GammaCorrection(),
             T.RandomHorizontalFlip(hflip_prob),
             T.RandomVerticalFlip(vflip_prob),
-            # 极坐标变换
             T.PolarTransform(),
             T.ToTensor(),
             T.Normalize(mean=mean, std=std),
@@ -163,16 +135,8 @@ class PolarPresetEval2:
                  mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225), **kwargs):
         trans = [
             T.ToNumpy(),
-            # 随机高斯模糊 可能会降低精度
-            # trans.append(T.AddGaussianNoise(prob=gauss_prob))
-            # 随机旋转
-            # T.RandomReflectRotate(angle=angle, prob=rotate_prob),
             T.Clahe(),
-            # 伽玛校正
             T.GammaCorrection(),
-            # T.RandomHorizontalFlip(hflip_prob),
-            # T.RandomVerticalFlip(vflip_prob),
-            # 极坐标变换
             T.PolarTransform(),
             T.ToTensor(),
             T.Normalize(mean=mean, std=std),
@@ -190,17 +154,13 @@ class PolarPresetTrain3:
         trans = [
             T.ToNumpy(),
             T.RandomCrop2(calc_size),
-            # T.AddGaussianNoise(),
             T.RandomColorJitter(),
             T.RandomCropAndPad(),
-            # 随机旋转
             T.RandomReflectRotate(angle=angle, prob=rotate_prob),
             T.Clahe(),
-            # 伽玛校正
             T.GammaCorrection(),
             T.RandomHorizontalFlip(hflip_prob),
             T.RandomVerticalFlip(vflip_prob),
-            # 极坐标变换
             T.PolarTransform(),
             T.ToTensor(),
             T.Normalize(mean=mean, std=std),
@@ -217,16 +177,8 @@ class PolarPresetEval3:
                  mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225), **kwargs):
         trans = [
             T.ToNumpy(),
-            # 随机高斯模糊 可能会降低精度
-            # trans.append(T.AddGaussianNoise(prob=gauss_prob))
-            # 随机旋转
-            # T.RandomReflectRotate(angle=angle, prob=rotate_prob),
             T.Clahe(),
-            # 伽玛校正
             T.GammaCorrection(),
-            # T.RandomHorizontalFlip(hflip_prob),
-            # T.RandomVerticalFlip(vflip_prob),
-            # 极坐标变换
             T.PolarTransform(),
             T.ToTensor(),
             T.Normalize(mean=mean, std=std),
@@ -245,16 +197,12 @@ class PolarPresetTrain4:
             T.ToNumpy(),
             T.RandomCrop2(calc_size),
             T.AddGaussianNoise(),
-            # T.RandomColorJitter(),
             T.RandomCropAndPad(),
-            # 随机旋转
             T.RandomReflectRotate(angle=angle, prob=rotate_prob),
             T.Clahe(),
-            # 伽玛校正
             T.GammaCorrection(),
             T.RandomHorizontalFlip(hflip_prob),
             T.RandomVerticalFlip(vflip_prob),
-            # 极坐标变换
             T.PolarTransform(),
             T.ToTensor(),
             T.Normalize(mean=mean, std=std),
@@ -271,16 +219,8 @@ class PolarPresetEval4:
                  mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225), **kwargs):
         trans = [
             T.ToNumpy(),
-            # 随机高斯模糊 可能会降低精度
-            # trans.append(T.AddGaussianNoise(prob=gauss_prob))
-            # 随机旋转
-            # T.RandomReflectRotate(angle=angle, prob=rotate_prob),
             T.Clahe(),
-            # 伽玛校正
             T.GammaCorrection(),
-            # T.RandomHorizontalFlip(hflip_prob),
-            # T.RandomVerticalFlip(vflip_prob),
-            # 极坐标变换
             T.PolarTransform(),
             T.ToTensor(),
             T.Normalize(mean=mean, std=std),
@@ -300,15 +240,11 @@ class PolarPresetTrain5:
             T.RandomCrop2(calc_size),
             T.AddGaussianNoise(),
             T.RandomColorJitter(),
-            # T.RandomCropAndPad(),
-            # 随机旋转
             T.RandomReflectRotate(angle=angle, prob=rotate_prob),
             T.Clahe(),
-            # 伽玛校正
             T.GammaCorrection(),
             T.RandomHorizontalFlip(hflip_prob),
             T.RandomVerticalFlip(vflip_prob),
-            # 极坐标变换
             T.PolarTransform(),
             T.ToTensor(),
             T.Normalize(mean=mean, std=std),
@@ -325,16 +261,8 @@ class PolarPresetEval5:
                  mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225), **kwargs):
         trans = [
             T.ToNumpy(),
-            # 随机高斯模糊 可能会降低精度
-            # trans.append(T.AddGaussianNoise(prob=gauss_prob))
-            # 随机旋转
-            # T.RandomReflectRotate(angle=angle, prob=rotate_prob),
             T.Clahe(),
-            # 伽玛校正
             T.GammaCorrection(),
-            # T.RandomHorizontalFlip(hflip_prob),
-            # T.RandomVerticalFlip(vflip_prob),
-            # 极坐标变换
             T.PolarTransform(),
             T.ToTensor(),
             T.Normalize(mean=mean, std=std),
@@ -355,10 +283,8 @@ class CommonPresetTrain:
             T.AddGaussianNoise(),
             T.RandomColorJitter(),
             T.RandomCropAndPad(),
-            # 随机旋转
             T.RandomReflectRotate(angle=angle, prob=rotate_prob),
             T.Clahe(),
-            # 伽玛校正
             T.GammaCorrection(),
             T.RandomHorizontalFlip(hflip_prob),
             T.RandomVerticalFlip(vflip_prob),
@@ -377,15 +303,8 @@ class CommonPresetEval:
                  mean=(0.485, 0.456, 0.406), std=(0.229, 0.224, 0.225), **kwargs):
         trans = [
             T.ToNumpy(),
-            # 随机高斯模糊 可能会降低精度
-            # trans.append(T.AddGaussianNoise(prob=gauss_prob))
-            # 随机旋转
-            # T.RandomReflectRotate(angle=angle, prob=rotate_prob),
             T.Clahe(),
-            # 伽玛校正
             T.GammaCorrection(),
-            # T.RandomHorizontalFlip(hflip_prob),
-            # T.RandomVerticalFlip(vflip_prob),
             T.ToTensor(),
             T.Normalize(mean=mean, std=std),
         ]
@@ -404,10 +323,8 @@ class CommonPresetTrain2:
             T.AddGaussianNoise(),
             T.RandomColorJitter(),
             T.RandomCropAndPad(),
-            # 随机旋转
             T.RandomReflectRotate(angle=angle, prob=rotate_prob),
             T.Clahe(),
-            # 伽玛校正
             T.GammaCorrection(),
             T.RandomHorizontalFlip(hflip_prob),
             T.RandomVerticalFlip(vflip_prob),
@@ -427,7 +344,6 @@ class CommonPresetEval2:
         trans = [
             T.ToNumpy(),
             T.Clahe(),
-            # 伽玛校正
             T.GammaCorrection(),
             T.ToTensor(),
             T.Normalize(mean=mean, std=std),
@@ -445,13 +361,10 @@ class CommonPresetTrain3:
         trans = [
             T.ToNumpy(),
             T.RandomCrop2(calc_size),
-            # T.AddGaussianNoise(),
             T.RandomColorJitter(),
             T.RandomCropAndPad(),
-            # 随机旋转
             T.RandomReflectRotate(angle=angle, prob=rotate_prob),
             T.Clahe(),
-            # 伽玛校正
             T.GammaCorrection(),
             T.RandomHorizontalFlip(hflip_prob),
             T.RandomVerticalFlip(vflip_prob),
@@ -471,7 +384,6 @@ class CommonPresetEval3:
         trans = [
             T.ToNumpy(),
             T.Clahe(),
-            # 伽玛校正
             T.GammaCorrection(),
             T.ToTensor(),
             T.Normalize(mean=mean, std=std),
@@ -490,12 +402,9 @@ class CommonPresetTrain4:
             T.ToNumpy(),
             T.RandomCrop2(calc_size),
             T.AddGaussianNoise(),
-            # T.RandomColorJitter(),
             T.RandomCropAndPad(),
-            # 随机旋转
             T.RandomReflectRotate(angle=angle, prob=rotate_prob),
             T.Clahe(),
-            # 伽玛校正
             T.GammaCorrection(),
             T.RandomHorizontalFlip(hflip_prob),
             T.RandomVerticalFlip(vflip_prob),
@@ -515,7 +424,6 @@ class CommonPresetEval4:
         trans = [
             T.ToNumpy(),
             T.Clahe(),
-            # 伽玛校正
             T.GammaCorrection(),
             T.ToTensor(),
             T.Normalize(mean=mean, std=std),
@@ -535,11 +443,8 @@ class CommonPresetTrain5:
             T.RandomCrop2(calc_size),
             T.AddGaussianNoise(),
             T.RandomColorJitter(),
-            # T.RandomCropAndPad(),
-            # 随机旋转
             T.RandomReflectRotate(angle=angle, prob=rotate_prob),
             T.Clahe(),
-            # 伽玛校正
             T.GammaCorrection(),
             T.RandomHorizontalFlip(hflip_prob),
             T.RandomVerticalFlip(vflip_prob),
@@ -559,7 +464,6 @@ class CommonPresetEval5:
         trans = [
             T.ToNumpy(),
             T.Clahe(),
-            # 伽玛校正
             T.GammaCorrection(),
             T.ToTensor(),
             T.Normalize(mean=mean, std=std),
@@ -609,22 +513,17 @@ class OCTA500PresetTrain:
     def __call__(self, modal_list, target):
         modal_list, target = self.transforms(modal_list, target)
         modal_list = [F.to_tensor(np.moveaxis(m, 0, -1)) for m in modal_list]
-        # modal_list = [torch.from_numpy(modal_list[0]), torch.from_numpy(modal_list[1])]
         target = torch.as_tensor(np.array(target), dtype=torch.int64)
-        # target = torch.from_numpy(np.array(target, dtype='long'))
         return modal_list, target
 
 
 class OCTA500PresetEval:
     def __init__(self, **kwargs):
-        # self.transforms = T.OCTA500TransformerEval()
         pass
 
     def __call__(self, modal_list, target):
         modal_list = [F.to_tensor(np.moveaxis(m, 0, -1)) for m in modal_list]
-        # modal_list = [torch.from_numpy(modal_list[0]), torch.from_numpy(modal_list[1])]
         target = torch.as_tensor(np.array(target), dtype=torch.int64)
-        # target = torch.from_numpy(np.array(target, dtype='long'))
         return modal_list, target
 
 class OCTA5002DPresetTrain:
@@ -633,35 +532,23 @@ class OCTA5002DPresetTrain:
 
     def __call__(self, image, target):
         image, target = self.transforms(image, target)
-        # modal_list = [F.to_tensor(np.moveaxis(modal_list[0], 0, -1)), F.to_tensor(np.moveaxis(modal_list[1], 0, -1))]
         image = torch.from_numpy(image)
-        # target = torch.as_tensor(np.array(target), dtype=torch.int64)
         target = torch.from_numpy(np.array(target, dtype='long'))
         return image, target
 
 
 class OCTA5002DPresetEval:
     def __init__(self, **kwargs):
-        # self.transforms = T.OCTA500TransformerEval()
         pass
 
     def __call__(self, image, target):
-        # modal_list = [F.to_tensor(np.moveaxis(modal_list[0], 0, -1)), F.to_tensor(np.moveaxis(modal_list[1], 0, -1))]
         image = torch.from_numpy(image)
-        # target = torch.as_tensor(np.array(target), dtype=torch.int64)
         target = torch.from_numpy(np.array(target, dtype='long'))
         return image, target
 
 def get_nnunet_transformer(train, hypes):
-    """
-    增强灰度数据集的数据增强
-    Args:
-        hypes: 配置文件
-        train: 是否是训练集
 
-    Returns:
 
-    """
     mean = (0.709, 0.381, 0.224)
     std = (0.127, 0.079, 0.043)
     base_size = 565
@@ -674,15 +561,8 @@ def get_nnunet_transformer(train, hypes):
 
 
 def get_enhance_gray_transformer(train, hypes):
-    """
-    增强灰度数据集的数据增强
-    Args:
-        hypes: 配置文件
-        train: 是否是训练集
 
-    Returns:
 
-    """
     mean = (0.709, 0.381, 0.224)
     std = (0.127, 0.079, 0.043)
     base_size = 565
@@ -695,15 +575,8 @@ def get_enhance_gray_transformer(train, hypes):
 
 
 def get_octa500_transformer(train, hypes):
-    """
-    OCTA500的数据增强
-    Args:
-        hypes: 配置文件
-        train: 是否是训练集
 
-    Returns:
 
-    """
     mean = (0.709, 0.381, 0.224)
     std = (0.127, 0.079, 0.043)
     base_size = 565
@@ -715,15 +588,8 @@ def get_octa500_transformer(train, hypes):
         return OCTA500PresetEval(**hypes['augmentor']['args'])
 
 def get_octa500_2d_transformer(train, hypes):
-    """
-    OCTA500的数据增强
-    Args:
-        hypes: 配置文件
-        train: 是否是训练集
 
-    Returns:
 
-    """
     mean = (0.709, 0.381, 0.224)
     std = (0.127, 0.079, 0.043)
     base_size = 565

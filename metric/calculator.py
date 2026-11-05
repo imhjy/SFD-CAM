@@ -9,15 +9,8 @@ from utils.post_process import inverse_polar_transform
 
 def calculate_absolute_cdr(predict, target, is_polar=False):
     def calculate_cdr(disc_map, cup_map):
-        """计算杯盘比（Cup-to-Disc Ratio）
 
-        参数：
-            disc_map : Tensor - 视盘二值化图像矩阵
-            cup_map : Tensor - 视杯二值化图像矩阵
 
-        返回：
-            CDR : float - 杯盘比
-        """
         if isinstance(disc_map, torch.Tensor):
             disc_map = disc_map.cpu().numpy()
             if disc_map.ndim == 3 and disc_map.shape[0] == 1:
@@ -31,29 +24,22 @@ def calculate_absolute_cdr(predict, target, is_polar=False):
         disc_rows = np.where(disc_map > 0)[0]
         cup_rows = np.where(cup_map > 0)[0]
 
-        # 计算视盘直径
         disc_dia = (np.max(disc_rows) - np.min(disc_rows)) if disc_rows.size > 0 else 1
 
-        # 计算视杯直径
         cup_dia = (np.max(cup_rows) - np.min(cup_rows)) if cup_rows.size > 0 else 1
 
-        # 计算杯盘比（防止除零错误）
         CDR = cup_dia / disc_dia if disc_dia != 0 else 0.0
 
         return CDR
 
     predict = predict.clone()
     target = target.clone()
-    """计算绝对杯盘比（Absolute Cup-to-Disc Ratio）"""
     disc_target = ((target == 1) | (target == 2)).long()
     cup_target = (target == 2).long()
 
-    # disc_predict = torch.index_select(predict, dim=1, index=torch.tensor([0, 1], device=predict.device)).argmax(1).long()
-    # cup_predict = torch.index_select(predict, dim=1, index=torch.tensor([0, 2], device=predict.device)).argmax(1).long()
     disc_predict = ((predict == 1) | (predict == 2)).long()
     cup_predict = (predict == 2).long()
     if is_polar:
-        # 做一个极坐标转换
         disc_target = inverse_polar_transform(disc_target)
         cup_target = inverse_polar_transform(cup_target)
         disc_predict = inverse_polar_transform(disc_predict)
@@ -65,7 +51,6 @@ def calculate_absolute_cdr(predict, target, is_polar=False):
 
 
 def calculate_absolute_cdar(predict, target, is_polar=False):
-    # TODO """计算绝对杯盘面积比（Absolute Cup-to-Disc Area Ratio）"""
     def calculate_cdar(disc_map, cup_map):
         if isinstance(disc_map, torch.Tensor):
             disc_map = disc_map.cpu().numpy()
@@ -77,21 +62,17 @@ def calculate_absolute_cdar(predict, target, is_polar=False):
             if cup_map.ndim == 3 and cup_map.shape[0] == 1:
                 cup_map = np.squeeze(cup_map, axis=0)
 
-        # 确保数据是uint8类型（OpenCV要求）
         disc_map = disc_map.astype(np.uint8)
         cup_map = cup_map.astype(np.uint8)
 
-        # 计算视盘面积（最大连通区域）
         disc_num_labels, disc_labels, disc_stats, _ = cv2.connectedComponentsWithStats(disc_map)
         if disc_num_labels > 1:
-            # 跳过背景（索引0），找出面积最大的连通区域
-            disc_areas = disc_stats[1:, cv2.CC_STAT_AREA]  # 所有前景区域面积
-            disc_largest_label = np.argmax(disc_areas) + 1  # +1 因为跳过了背景
+            disc_areas = disc_stats[1:, cv2.CC_STAT_AREA]
+            disc_largest_label = np.argmax(disc_areas) + 1
             disc_area = disc_areas[disc_largest_label - 1]
         else:
-            disc_area = 0  # 没有前景区域
+            disc_area = 0
 
-        # 计算视杯面积（最大连通区域）
         cup_num_labels, cup_labels, cup_stats, _ = cv2.connectedComponentsWithStats(cup_map)
         if cup_num_labels > 1:
             cup_areas = cup_stats[1:, cv2.CC_STAT_AREA]
@@ -100,11 +81,10 @@ def calculate_absolute_cdar(predict, target, is_polar=False):
         else:
             cup_area = 0
 
-        # 计算面积比（避免除零错误）
         if disc_area > 0:
             cdr = cup_area / disc_area
         else:
-            cdr = 0.0  # 视盘区域不存在时返回0
+            cdr = 0.0
 
         return cdr
 
@@ -113,12 +93,9 @@ def calculate_absolute_cdar(predict, target, is_polar=False):
     disc_target = ((target == 1) | (target == 2)).long()
     cup_target = (target == 2).long()
 
-    # disc_predict = torch.index_select(predict, dim=1, index=torch.tensor([0, 1], device=predict.device)).argmax(1).long()
-    # cup_predict = torch.index_select(predict, dim=1, index=torch.tensor([0, 2], device=predict.device)).argmax(1).long()
     disc_predict = ((predict == 1) | (predict == 2)).long()
     cup_predict = (predict == 2).long()
     if is_polar:
-        # 做一个极坐标转换
         disc_target = inverse_polar_transform(disc_target)
         cup_target = inverse_polar_transform(cup_target)
         disc_predict = inverse_polar_transform(disc_predict)
@@ -130,20 +107,15 @@ def calculate_absolute_cdar(predict, target, is_polar=False):
 
 
 def calculate_absolute_cdpr(predict, target, is_polar=False):
-    """计算绝对杯盘周长比（Absolute Cup-to-Disc Perimeter Ratio）"""
 
     def calculate_perimeter(mask):
-        """计算二值掩码中最大连通区域的周长"""
-        # 寻找所有轮廓
         contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
 
         if not contours:
             return 0.0
 
-        # 找到面积最大的轮廓（对应最大连通区域）
         largest_contour = max(contours, key=cv2.contourArea)
 
-        # 计算轮廓周长
         perimeter = cv2.arcLength(largest_contour, closed=True)
 
         return perimeter
@@ -159,17 +131,13 @@ def calculate_absolute_cdpr(predict, target, is_polar=False):
             if cup_map.ndim == 3 and cup_map.shape[0] == 1:
                 cup_map = np.squeeze(cup_map, axis=0)
 
-            # 确保数据是uint8类型
         disc_map = disc_map.astype(np.uint8)
         cup_map = cup_map.astype(np.uint8)
 
-        # 计算视盘最大连通块的周长
         disc_perimeter = calculate_perimeter(disc_map)
 
-        # 计算视杯最大连通块的周长
         cup_perimeter = calculate_perimeter(cup_map)
 
-        # 计算周长比（避免除零错误）
         if disc_perimeter > 0:
             cdpr = cup_perimeter / disc_perimeter
         else:
@@ -182,12 +150,9 @@ def calculate_absolute_cdpr(predict, target, is_polar=False):
     disc_target = ((target == 1) | (target == 2)).long()
     cup_target = (target == 2).long()
 
-    # disc_predict = torch.index_select(predict, dim=1, index=torch.tensor([0, 1], device=predict.device)).argmax(1).long()
-    # cup_predict = torch.index_select(predict, dim=1, index=torch.tensor([0, 2], device=predict.device)).argmax(1).long()
     disc_predict = ((predict == 1) | (predict == 2)).long()
     cup_predict = (predict == 2).long()
     if is_polar:
-        # 做一个极坐标转换
         disc_target = inverse_polar_transform(disc_target)
         cup_target = inverse_polar_transform(cup_target)
         disc_predict = inverse_polar_transform(disc_predict)
@@ -199,13 +164,10 @@ def calculate_absolute_cdpr(predict, target, is_polar=False):
 
 
 class CDRCalculator(object):
-    """
-        求绝对CDR值, 水平杯盘比, 垂直杯盘比, 面积杯盘比
-    """
 
     def __init__(self, num_classes=2, ignore_index=255, is_polar=False):
         super().__init__()
-        self.num = 0  # 平均次数
+        self.num = 0
         self.num_classes = num_classes
         self.ignore_index = ignore_index
         self.metrics_name = ['absolute_cdr', 'absolute_cdar', 'absolute_cdpr']
@@ -216,13 +178,10 @@ class CDRCalculator(object):
 
     def update(self, target, predict):
         self.num = self.num + 1
-        # 垂直杯盘比
         self.total_dict['absolute_cdr'] = self.total_dict['absolute_cdr'] + calculate_absolute_cdr(predict, target,
                                                                                                    self.is_polar)
-        # 杯盘面积比
         self.total_dict['absolute_cdar'] = self.total_dict['absolute_cdar'] + calculate_absolute_cdar(predict, target,
                                                                                                       self.is_polar)
-        # 杯盘周长比
         self.total_dict['absolute_cdpr'] = self.total_dict['absolute_cdpr'] + calculate_absolute_cdpr(predict, target,
                                                                                                       self.is_polar)
 
@@ -237,11 +196,7 @@ class CDRCalculator(object):
             return metric_dict
 
     def reduce_from_all_processes(self):
-        """
-        进程同步
-        Returns:
 
-        """
         if not torch.distributed.is_available():
             return
         if not torch.distributed.is_initialized():
@@ -250,13 +205,10 @@ class CDRCalculator(object):
 
 
 class SingleMetricCalculator(object):
-    """
-    求平均Dice指数
-    """
 
     def __init__(self, num_classes=2, ignore_index=255):
         super().__init__()
-        self.num = 0  # 平均次数
+        self.num = 0
         self.num_classes = num_classes
         self.ignore_index = ignore_index
         self.device = 'cpu'
@@ -273,20 +225,15 @@ class SingleMetricCalculator(object):
         if self.device is None:
             self.device = target.device
         with torch.no_grad():
-            # 寻找GT中为目标的像素索引
-            k = (target >= 0) & (target < n)  # 去除255掩码的影响
-            # 统计像素真实类别a[k]被预测成类别b[k]的个数(这里的做法很巧妙)
+            k = (target >= 0) & (target < n)
             inds = n * target[k].to(torch.int64) + predict[k]
             mat += torch.bincount(inds, minlength=n ** 2).reshape(n, n)
             matrix = mat.float()
             TP = torch.diag(matrix)
-            FP = matrix.sum(axis=0) - TP  # 每列的和减去TP即为FP
-            FN = matrix.sum(axis=1) - TP  # 每行的和减去TP即为FN
-            # Dice系数
+            FP = matrix.sum(axis=0) - TP
+            FN = matrix.sum(axis=1) - TP
             dice = 2 * TP / (2 * TP + FP + FN + 1e-7)
-            # 求和
             self.total_dict['mean_dice'] = self.total_dict['mean_dice'] + dice
-            # self.total_dict['absolute_cdr'] = self.total_dict['absolute_cdr'] + calculate_absolute_cdr(predict, target)
 
     def compute(self):
         metric_dict = {}
@@ -302,23 +249,6 @@ class SingleMetricCalculator(object):
 
 
 class Calculator(object):
-    """
-    用于计算各种指标的组合类
-    https://blog.csdn.net/wsljqian/article/details/99435808
-    F1-score
-    Dice-score
-    accuracy
-    Recall
-    Precision
-    Sensitivity 敏感度
-    Specificity 特异度
-    mAP
-    https://blog.csdn.net/liujh845633242/article/details/102938143
-    FROC
-    ROC
-    AUC
-    先 update , 再 compute
-    """
 
     def __init__(self, num_classes=5, ignore_index=255):
         super().__init__()
@@ -330,28 +260,16 @@ class Calculator(object):
         self.single_metric_calculator = SingleMetricCalculator(num_classes, ignore_index)
 
     def update(self, target, predict):
-        """
-        更新混淆矩阵
-        Args:
-            target:
-            predict:
 
-        Returns:
 
-        """
         assert isinstance(target, torch.Tensor) and isinstance(predict, torch.Tensor), '输入数据必须是Tensor类型!'
-        # target = target.flatten()
-        # predict = predict.argmax(1).flatten()
         self.single_metric_calculator.update(target, predict)
         n = self.num_classes
         if self.mat is None:
-            # 创建混淆矩阵
             self.mat = torch.zeros((n, n), dtype=torch.int64, device=target.device)
             self.device = target.device
         with torch.no_grad():
-            # 寻找GT中为目标的像素索引
-            k = (target >= 0) & (target < n)  # 去除255掩码的影响
-            # 统计像素真实类别a[k]被预测成类别b[k]的个数(这里的做法很巧妙)
+            k = (target >= 0) & (target < n)
             inds = n * target[k].to(torch.int64) + predict[k]
             self.mat += torch.bincount(inds, minlength=n ** 2).reshape(n, n)
 
@@ -361,7 +279,7 @@ class Calculator(object):
         if self.roc_dict is None:
             self.roc_dict = {'fpr': {}, 'tpr': {}, 'thresholds': {}, 'roc_auc': [], 'predict': {}, 'target': {}}
         with torch.no_grad():
-            k = (target >= 0) & (target < n)  # 去除255掩码的影响
+            k = (target >= 0) & (target < n)
             target = target[k]
             for i in range(self.num_classes):
                 predict_t = predict[:, i][k]
@@ -373,55 +291,43 @@ class Calculator(object):
                 self.roc_dict['predict'][f'{i}'] = torch.cat((self.roc_dict['predict'][f'{i}'], predict_t))
 
     def compute(self):
-        """
-            计算基于 self.mat 的所有指标（按类返回向量形式）
-            返回 self.compute_dict 并包含若干汇总指标
-        """
         if self.mat is None:
             raise ValueError("混淆矩阵为空，请先调用 update() 填充混淆矩阵。")
 
         device = self.device if hasattr(self, "device") else self.mat.device
         eps = 1e-7
 
-        # 转为 float，避免整型除法问题
         matrix = self.mat.float().to(device)
 
-        # 每类的 TP / FP / FN / TN
-        TP = torch.diag(matrix)  # (num_classes,)
-        FP = matrix.sum(dim=0) - TP  # 列和减去对角 -> 预测为该类但实际不是
-        FN = matrix.sum(dim=1) - TP  # 行和减去对角 -> 实际为该类但预测不是
-        total = matrix.sum()  # 总样本数（scalar）
-        TN = total - (TP + FP + FN)  # 剩下为 TN
+        TP = torch.diag(matrix)
+        FP = matrix.sum(dim=0) - TP
+        FN = matrix.sum(dim=1) - TP
+        total = matrix.sum()
+        TN = total - (TP + FP + FN)
 
-        # 保证都是 float tensor
         TP = TP.float()
         FP = FP.float()
         FN = FN.float()
         TN = TN.float()
 
-        # 定义安全除法（当分母为0时返回0）
         def safe_div(num, den):
             return torch.where(den > 0, num / (den + eps), torch.zeros_like(num))
 
-        # 全局/逐类指标
-        accuracy_global = safe_div(TP.sum(), total)  # 全局准确率 (scalar)
-        accuracy = safe_div(TP + TN, TP + TN + FP + FN)  # 每类准确率 (num_classes,)
+        accuracy_global = safe_div(TP.sum(), total)
+        accuracy = safe_div(TP + TN, TP + TN + FP + FN)
 
-        specificity = safe_div(TN, TN + FP)  # 特异性 (TN / (TN + FP))
-        sensitivity = safe_div(TP, TP + FN)  # 敏感度/召回 (TP / (TP + FN))
-        recall = sensitivity  # alias
-        precision = safe_div(TP, TP + FP)  # 精确率 (TP / (TP + FP))
+        specificity = safe_div(TN, TN + FP)
+        sensitivity = safe_div(TP, TP + FN)
+        recall = sensitivity
+        precision = safe_div(TP, TP + FP)
 
-        dice = safe_div(2 * TP, 2 * TP + FP + FN)  # Dice
-        iou = safe_div(TP, TP + FP + FN)  # IoU
+        dice = safe_div(2 * TP, 2 * TP + FP + FN)
+        iou = safe_div(TP, TP + FP + FN)
 
-        # F1 = 2 * precision * recall / (precision + recall)
         f1_denom = precision + recall
         f1_score = safe_div(2 * precision * recall, f1_denom)
 
-        # 汇总指标（按需可删改）
         mean_dice = None
-        # 尝试从 single_metric_calculator 获取 mean_dice（如果实现了）
         try:
             single_metric_dict = self.single_metric_calculator.compute()
             mean_dice = single_metric_dict.get('mean_dice', None)
@@ -432,13 +338,12 @@ class Calculator(object):
         mean_precision = float(precision.mean().item())
         mean_recall = float(recall.mean().item())
 
-        # 保存 compute_dict
         self.compute_dict = {
             'TP': TP,
             'TN': TN,
             'FP': FP,
             'FN': FN,
-            'support': (TP + FN),  # 每类真实样本数
+            'support': (TP + FN),
             'accuracy_global': accuracy_global,
             'accuracy': accuracy,
             'specificity': specificity,
@@ -457,11 +362,7 @@ class Calculator(object):
         return self.compute_dict
 
     def reduce_from_all_processes(self):
-        """
-        进程同步
-        Returns:
 
-        """
         if not torch.distributed.is_available():
             return
         if not torch.distributed.is_initialized():
@@ -499,13 +400,6 @@ class Calculator(object):
 
     @staticmethod
     def mean_calculator_list(calculator_list):
-        """
-        求多个calculator的n折交叉检验最后结果
-        Args:
-            calculator_list: calculator列表
-        Returns:
-            所有指标的Dict
-        """
         assert len(calculator_list) > 0, 'mean_calculator_list方法入参列表长度必须大于0!'
         compute_num = len(calculator_list)
         keys = calculator_list[0].compute_dict.keys()
@@ -522,14 +416,6 @@ class Calculator(object):
 
 
 def cal_Dice(img1, img2):
-    """
-    计算每个类别的 Dice 系数
-    Args:
-        img1: 预测图 (numpy数组)
-        img2: 标签图 (numpy数组)
-    Returns:
-        dice: shape=(classnum, 1)，每类 Dice 值
-    """
     classnum = int(img2.max())
     dice = np.zeros(classnum)
     for i in range(classnum):
@@ -538,7 +424,7 @@ def cal_Dice(img1, img2):
         intersection = np.sum(imga & imgb)
         denominator = np.sum(imga) + np.sum(imgb)
         if denominator == 0:
-            dice[i] = 1.0  # 若该类不存在，视为完美匹配
+            dice[i] = 1.0
         else:
             dice[i] = 2 * intersection / (denominator + 1e-5)
     return dice
@@ -575,7 +461,6 @@ class ConfusionMatrixMetric:
         TN = cm.sum() - (TP + FP + FN)
 
         eps = 1e-7
-        # metrics
         iou = TP / (TP + FP + FN + eps)
         dice = 2 * TP / (2 * TP + FP + FN + eps)
         precision = TP / (TP + FP + eps)
@@ -639,15 +524,12 @@ class MetricsCalculator:
         self.reset()
 
     def reset(self):
-        """重置所有累计指标"""
         self.total_dice = 0.0
         self.total_miou = 0.0
         self.total_cavf_iou = None
         self.count = 0
 
     def _cal_dice(self, img1, img2):
-        """计算 Dice 系数"""
-        # 如果输入是 torch.Tensor，就转为 numpy
         if isinstance(img1, torch.Tensor):
             img1 = img1.detach().cpu().numpy()
         if isinstance(img2, torch.Tensor):
@@ -658,8 +540,6 @@ class MetricsCalculator:
         return 2 * I / (I + U + 1e-5)
 
     def _cal_miou(self, img1, img2):
-        """计算 mean IoU"""
-        # 如果输入是 torch.Tensor，就转为 numpy
         if isinstance(img1, torch.Tensor):
             img1 = img1.detach().cpu().numpy()
         if isinstance(img2, torch.Tensor):
@@ -672,14 +552,12 @@ class MetricsCalculator:
             imgi = imga & imgb
             imgu = imga | imgb
             if np.sum(imgu) == 0:
-                iou[i] = 1.0  # 避免除零，如果该类不存在则视为完美匹配
+                iou[i] = 1.0
             else:
                 iou[i] = np.sum(imgi) / np.sum(imgu)
         return np.mean(iou)
 
     def _cal_cavf_iou(self, img1, img2):
-        """计算每类 IoU"""
-        # 如果输入是 torch.Tensor，就转为 numpy
         if isinstance(img1, torch.Tensor):
             img1 = img1.detach().cpu().numpy()
         if isinstance(img2, torch.Tensor):
@@ -698,7 +576,6 @@ class MetricsCalculator:
         return iou
 
     def update(self, pred, target):
-        """更新一次计算结果"""
         dice = self._cal_dice(pred, target)
         miou = self._cal_miou(pred, target)
         cavf_iou = self._cal_cavf_iou(pred, target)
@@ -709,14 +586,12 @@ class MetricsCalculator:
         if self.total_cavf_iou is None:
             self.total_cavf_iou = cavf_iou
         else:
-            # 对每类 IoU 求平均（维度对齐）
             min_len = min(len(self.total_cavf_iou), len(cavf_iou))
             self.total_cavf_iou[:min_len] += cavf_iou[:min_len]
 
         self.count += 1
 
     def get_metrics(self):
-        """返回当前平均指标"""
         if self.count == 0:
             return {
                 'Dice': 0.0,
@@ -732,7 +607,6 @@ class MetricsCalculator:
         }
 
     def __str__(self):
-        """格式化输出指标"""
         metrics = self.get_metrics()
         cavf_mean = np.mean(metrics['cavfIoU'])
         return (
@@ -748,7 +622,6 @@ class CollectIOU:
         self.reset()
 
     def reset(self):
-        """重置所有累计指标"""
         self.Capillary_IOU = []
         self.Artery_IOU = []
         self.Vein_IOU = []
@@ -756,8 +629,6 @@ class CollectIOU:
         self.Mean_IOU = []
 
     def _cal_dice(self, img1, img2):
-        """计算 Dice 系数"""
-        # 如果输入是 torch.Tensor，就转为 numpy
         if isinstance(img1, torch.Tensor):
             img1 = img1.detach().cpu().numpy()
         if isinstance(img2, torch.Tensor):
@@ -768,8 +639,6 @@ class CollectIOU:
         return 2 * I / (I + U + 1e-5)
 
     def _cal_miou(self, img1, img2):
-        """计算 mean IoU"""
-        # 如果输入是 torch.Tensor，就转为 numpy
         if isinstance(img1, torch.Tensor):
             img1 = img1.detach().cpu().numpy()
         if isinstance(img2, torch.Tensor):
@@ -782,14 +651,12 @@ class CollectIOU:
             imgi = imga & imgb
             imgu = imga | imgb
             if np.sum(imgu) == 0:
-                iou[i] = 1.0  # 避免除零，如果该类不存在则视为完美匹配
+                iou[i] = 1.0
             else:
                 iou[i] = np.sum(imgi) / np.sum(imgu)
         return np.mean(iou)
 
     def _cal_cavf_iou(self, img1, img2):
-        """计算每类 IoU"""
-        # 如果输入是 torch.Tensor，就转为 numpy
         if isinstance(img1, torch.Tensor):
             img1 = img1.detach().cpu().numpy()
         if isinstance(img2, torch.Tensor):
@@ -808,7 +675,6 @@ class CollectIOU:
         return iou
 
     def update(self, pred, target):
-        """更新一次计算结果"""
 
         miou = self._cal_miou(pred, target)
         cavf_iou = self._cal_cavf_iou(pred, target)
@@ -820,7 +686,6 @@ class CollectIOU:
         self.FAZ_IOU.append(cavf_iou[3][0])
 
     def get_metrics(self):
-        """返回当前平均指标"""
         return {
             "Mean_IOU": self.Mean_IOU,
             'Capillary_IOU': self.Capillary_IOU,
@@ -830,44 +695,26 @@ class CollectIOU:
         }
 
 
-# ================= 示例使用 =================
 if __name__ == "__main__":
-    # 模拟两个简单的分割图
     img1 = np.array([[0, 1, 1], [2, 2, 0], [0, 1, 2]])
     img2 = np.array([[0, 1, 0], [2, 2, 0], [1, 1, 2]])
 
     metrics = MetricsCalculator()
     metrics.update(img1, img2)
-    metrics.update(img1, img2)  # 可以多次更新
+    metrics.update(img1, img2)
 
-    print(metrics)  # 直接打印指标字符串
-    print(metrics.get_metrics())  # 得到详细字典
+    print(metrics)
+    print(metrics.get_metrics())
 
 
-# if __name__ == '__main__':
-#     metric = ConfusionMatrixMetric(num_classes=5)  # 假设有4类
-#
-#     # 模拟批次
-#     for _ in range(10):
-#         preds = torch.randint(0, 5, ( 160, 160))  # 预测
-#         target = torch.randint(0, 5, ( 160, 160))  # 标签
-#         metric.update(preds, target)
-#
-#     # 计算指标
-#     results = metric.compute()
-#     print("Mean IoU:", results["mean_iou"])
-#     print("Per-class Dice:", results["dice"])
-#
-#     print(str(metric))
 
 if __name__ == "__main__":
-    # 模拟两个简单的分割图
     img1 = np.array([[0, 1, 1], [2, 2, 0], [0, 1, 2]])
     img2 = np.array([[0, 1, 0], [2, 2, 0], [1, 1, 2]])
 
     metrics = MetricsCalculator()
     metrics.update(img1, img2)
-    metrics.update(img1, img2)  # 可以多次更新
+    metrics.update(img1, img2)
 
-    print(metrics)  # 直接打印指标字符串
-    print(metrics.get_metrics())  # 得到详细字典
+    print(metrics)
+    print(metrics.get_metrics())

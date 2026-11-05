@@ -1,12 +1,9 @@
 class EMA():
-    """
-    https://zhuanlan.zhihu.com/p/68748778
-    """
     def __init__(self, model, decay):
         self.model = model
         self.decay = decay
         self.shadow = {}
-        self.backup = {} # 备份
+        self.backup = {}
 
     def register(self):
         for name, param in self.model.named_parameters():
@@ -37,19 +34,15 @@ class EMA():
 if __name__ == '__main__':
     model = None
     optimizer = None
-    # 初始化
     ema = EMA(model, 0.999)
     ema.register()
 
 
-    # 训练过程中，更新完参数后，同步update shadow weights
     def train():
         optimizer.step()
         ema.update()
 
 
-    # eval前，apply shadow weights；eval之后，恢复原来模型的参数
     def evaluate():
         ema.apply_shadow()
-        # evaluate
         ema.restore()

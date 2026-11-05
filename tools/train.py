@@ -31,10 +31,8 @@ def parse_args():
     parser = argparse.ArgumentParser(description="训练参数")
     parser.add_argument("--hypes_yaml", type=str,
                         default="../hypes_yaml/OCTA-500/IPN.yaml",
-                        # default="../hypes_yaml/OCTA-500/CENet.yaml",
                         help='配置文件路径')
     parser.add_argument('--model_dir', type=str,
-                        # default='../logs/model/SFDFormer2',
                         help='训练路径,与hypes_yaml二选一')
     parser.add_argument('--save_vis', type=bool, default=True,
                         help='保存语义分割后的图像')
@@ -53,19 +51,15 @@ def main(args, hypes):
 
     batch_size = hypes['train_params']['batch_size']
     num_classes = hypes['num-classes'] + 1
-    # 第几折进行训练
     fold_num_list = hypes['train_params']['train_fold_list']
-    # epoch数
     epochs = hypes['train_params']['epoches']
     f1_value = 0
 
-    # 是否使用梯度裁剪
     is_use_grad_norm = 'grad_norm' in hypes and hypes['grad_norm']['use'] is True
 
-    # 随机数种子
     if 'seed' in hypes and hypes['seed'] != -1:
         setup_seed(hypes['seed'])
-    origin_path = None  # 防止创建多个文件夹
+    origin_path = None
     for fold in fold_num_list:
         print(f"模型名称: {hypes['name']}")
         print('-----------------Dataset Building------------------')
@@ -102,29 +96,22 @@ def main(args, hypes):
                                           **hypes['lr_scheduler']['args'])
 
         if num_classes == 2:
-            # 设置cross_entropy中背景和前景的loss权重(根据自己的数据集进行设置)
             loss_weight = torch.as_tensor([1.0, 2.0], device=device)
         elif num_classes == 3:
-            # 设置cross_entropy中背景和前景的loss权重(根据自己的数据集进行设置)
             loss_weight = torch.as_tensor([0.0, 1.0, 2.0], device=device)
         elif num_classes == 4:
-            # 设置cross_entropy中背景和前景的loss权重(根据自己的数据集进行设置)
             loss_weight = torch.as_tensor([1.0, 1.0, 1.0, 1.0], device=device)
         elif num_classes == 5:
-            # 设置cross_entropy中背景和前景的loss权重(根据自己的数据集进行设置)
             loss_weight = torch.as_tensor([1.0, 2.0, 2.0, 2.0, 2.0], device=device)
         else:
             loss_weight = None
 
-        # 损失函数
         criterion = build_loss(hypes)
         if inspect.isclass(criterion):
             criterion = criterion(loss_weight=loss_weight)
-        # criterion = nn.CrossEntropyLoss()
 
         lowest_val_epoch = -1
 
-        # 如果我们想恢复训练
         if args.model_dir and hypes['train_params']['enable_resume']:
             print('-----------------Load Pretrained Model------------------')
             saved_path = os.path.join(args.model_dir, f'fold-{fold}')
@@ -139,16 +126,14 @@ def main(args, hypes):
         else:
             init_epoch = 0
             f1score = -1
-            # 如果我们从头开始训练模型，我们需要创建一个文件夹去保存模型
             if origin_path is None:
                 origin_path = train_utils.setup_train(hypes)
             saved_path = os.path.join(origin_path, f'fold-{fold}')
             if not os.path.exists(saved_path):
                 os.makedirs(saved_path)
 
-        # 写入内容到文件
         log_file = open(os.path.join(saved_path, 'program_output.log'), "w", encoding="utf-8")
-        sys.stdout = LogWriter(sys.__stdout__, log_file)  # 保持控制台输出 + 文件记录
+        sys.stdout = LogWriter(sys.__stdout__, log_file)
 
         model.to(device)
 
@@ -175,30 +160,21 @@ def main(args, hypes):
             for images, target in metric_logger.log_every(train_loader, 1, header):
                 with torch.amp.autocast(hypes['device'], enabled=scaler is not None):
                     if hypes['input_type'] == '3d':
-                        # 合并一下数据
                         image, target = images.to(device), target.to(device,dtype=torch.long)
-                        # image = torch.stack([modal_list[0], modal_list[1]], dim=1)
-                        # image = modal_list[1].unsqueeze(1)
                     elif hypes['input_type'] == '2d':
                         image, target = images.unsqueeze(1).to(device), target.to(device,
                                                                                   dtype=torch.long)
 
                     output = model(image)
-                    # torch.where(target == 2)[0].numel()
-                    # loss = criterion(output['out'], target, loss_weight, num_classes=num_classes, ignore_index=255)
                     loss = get_loss(criterion, output['out'], target, loss_weight, num_classes=num_classes,
                                     ignore_idx=255)
                     if hypes['model']['core_method'] == 'SFDCAM' and hypes['model']['args'][
                         'deep_supervision'] == True:
-                        # 下采样倍率列表
                         scale_factors = [1 / 2, 1 / 4, 1 / 8, 1 / 16]
                         aux_weight = [1 / 2, 1 / 4, 1 / 8, 1 / 16]
-                        # 对每个倍率进行下采样
                         for idx, scale in enumerate(scale_factors):
-                            # 计算目标尺寸
                             target_size = (int(target.shape[0] * scale), int(target.shape[1] * scale))
 
-                            # 使用nearest进行下采样, 双线性插值会有无效浮点值
                             aux_target = F.interpolate(target.unsqueeze(1).float(), scale_factor=scale, mode='nearest')
                             loss += get_loss(criterion, output[f'out{idx + 1}'], aux_target.squeeze(1).to(torch.long),
                                              loss_weight, num_classes=num_classes, ignore_idx=255) * aux_weight[idx]
@@ -213,7 +189,6 @@ def main(args, hypes):
                     scaler.update()
                 else:
                     loss.backward()
-                    # 梯度裁剪（按范数裁剪）
                     if is_use_grad_norm:
                         torch.nn.utils.clip_grad_norm_(model.parameters(),
                                                        max_norm=hypes['grad_norm']['args']['max_norm'])
@@ -221,7 +196,6 @@ def main(args, hypes):
                 if hypes['lr_scheduler']['step_per_batch']:
                     lr_scheduler.step()
                 lr = optimizer.param_groups[0]["lr"]
-                # 更新字段的值
                 metric_logger.update(loss=loss.item(), lr=lr)
             if not hypes['lr_scheduler']['step_per_batch']:
                 lr_scheduler.step()
@@ -240,7 +214,6 @@ def main(args, hypes):
                 with torch.no_grad():
                     for images, target in metric_logger.log_every(val_loader, 100, header):
                         if hypes['input_type'] == '3d':
-                            # 合并一下数据
                             image, target = images.to(device), target.to(device,dtype=torch.long)
 
                             predictor = Predictor3Dto2DWrapper(model)
@@ -248,7 +221,7 @@ def main(args, hypes):
                                 hypes['dataset']['block_size'][0], hypes['dataset']['block_size'][1],
                                 hypes['dataset']['block_size'][2]),
                                                               sw_batch_size=1,
-                                                              predictor=predictor, overlap=0.25)  # 使用滑动窗口进行推理
+                                                              predictor=predictor, overlap=0.25)
                             output = output.squeeze(2)
                         elif hypes['input_type'] == '2d':
                             image, target = images.unsqueeze(1).to(device), target.to(device,
@@ -258,7 +231,7 @@ def main(args, hypes):
                                 hypes['dataset']['block_size'][1],
                                 hypes['dataset']['block_size'][2]),
                                                               sw_batch_size=1,
-                                                              predictor=model, overlap=0.25)  # 使用滑动窗口进行推理
+                                                              predictor=model, overlap=0.25)
                             output = output['out']
 
                         val_loss.append(float(get_loss(criterion, output, target, loss_weight, num_classes=num_classes,
@@ -267,7 +240,6 @@ def main(args, hypes):
                             print("输出数据包含 NaN 或无穷大")
                             output = torch.where(torch.isnan(output), torch.full_like(output, 0), output)
                         calculator.update(output.argmax(1).detach().cpu(), target.cpu().detach().cpu())
-                        # metrics.update(output.argmax(1), target)
                 del output, image, images, target
                 torch.cuda.empty_cache()
                 gc.collect()
@@ -275,19 +247,16 @@ def main(args, hypes):
 
 
                 val_info = str(calculator)
-                # val_info_cup = str(cup_calculator)
                 print(f'CAVF info: \n {val_info}')
                 print(f"validate loss: {torch.tensor(val_loss, dtype=torch.float32).mean().item():.3f}")
                 print('验证：\n')
-                # print(str(metrics))
                 all_f1_scores = calculator.compute_dict['f1_score']
 
                 if hypes['early_stop']['use']:
-                    # 使用早停法
                     early_stopping(sum(all_f1_scores[1:]).item())
                     if early_stopping.early_stop:
                         print("Early stopping")
-                        continue_train = False  # 跳出迭代，结束训练
+                        continue_train = False
                 f1_value = sum(all_f1_scores[1:]).item()
                 del calculator
 
@@ -317,16 +286,14 @@ def main(args, hypes):
             del save_file
             torch.cuda.empty_cache()
             gc.collect()
-            # ------------------------------------------------
         total_time = time.time() - start_time
         total_time_str = str(datetime.timedelta(seconds=int(total_time)))
         print("training time {}".format(total_time_str))
 
-        # 删除第一个模型并释放资源
-        del model, optimizer,metric_logger  # 删除对象
+        del model, optimizer,metric_logger
         del train_loader, val_loader,train_dataset,val_dataset,scaler, lr_scheduler, criterion
-        torch.cuda.empty_cache()  # 清空PyTorch的CUDA缓存
-        gc.collect()  # 触发Python垃圾回收
+        torch.cuda.empty_cache()
+        gc.collect()
 
     if args.immediately_inference:
         print(f'开始进行推理: {hypes["name"]} {hypes["dataset"]["method"]}')

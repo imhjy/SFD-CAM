@@ -1,6 +1,6 @@
 import os
 import numpy as np
-import sys  # 导入sys模块
+import sys
 
 sys.setrecursionlimit(30000)
 import torch
@@ -9,32 +9,12 @@ import torch.nn.functional as F
 
 
 def make_one_hot(input, shape):
-    """Convert class index tensor to one hot encoding tensor.
-    Args:
-         input: A tensor of shape [N, 1, *]
-         num_classes: An int of number of class
-    Returns:
-        A tensor of shape [N, num_classes, *]
-    """
     result = torch.zeros(shape)
     result.scatter_(1, input.cpu(), 1)
     return result
 
 
 class BinaryDiceLoss(nn.Module):
-    """Dice loss of binary class
-    Args:
-        smooth: A float number to smooth loss, and avoid NaN error, default: 1
-        p: Denominator value: \sum{x^p} + \sum{y^p}, default: 2
-        predict: A tensor of shape [N, *]
-        target: A tensor of shape same with predict
-        reduction: Reduction method to apply, return mean over batch if 'mean',
-            return sum if 'sum', return a tensor of shape [N,] if 'none'
-    Returns:
-        Loss tensor according to arg reduction
-    Raise:
-        Exception if unexpected reduction
-    """
 
     def __init__(self, smooth=1, p=2, reduction='mean'):
         super(BinaryDiceLoss, self).__init__()
@@ -63,16 +43,6 @@ class BinaryDiceLoss(nn.Module):
 
 
 class DiceLoss(nn.Module):
-    """Dice loss, need one hot encode input
-    Args:
-        weight: An array of shape [num_classes,]
-        ignore_index: class index to ignore
-        predict: A tensor of shape [N, C, *]
-        target: A tensor of same shape with predict
-        other args pass to BinaryDiceLoss
-    Return:
-        same as BinaryDiceLoss
-    """
 
     def __init__(self, weight=None, ignore_index=None, **kwargs):
         super(DiceLoss, self).__init__()
@@ -82,7 +52,6 @@ class DiceLoss(nn.Module):
 
     def forward(self, predict, target):
         shape = predict.shape
-        # print(shape)
         target = torch.unsqueeze(target, 1)
         target = make_one_hot(target.long(), shape).to(self.weight.device)
         assert predict.shape == target.shape, 'predict & target shape do not match'

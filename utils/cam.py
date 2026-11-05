@@ -1,14 +1,9 @@
-"""
-用于绘制热力图 Grad-CAM
 
-"""
 import cv2
 import numpy as np
 
 
 class ActivationsAndGradients:
-    """ Class for extracting activations and
-    registering gradients from targeted intermediate layers """
 
     def __init__(self, model, target_layers, reshape_transform):
         self.model = model
@@ -16,19 +11,6 @@ class ActivationsAndGradients:
         self.activations = []
         self.reshape_transform = reshape_transform
         self.handles = []
-        # for target_layer in target_layers:
-        #     self.handles.append(
-        #         target_layer.register_forward_hook(
-        #             self.save_activation))
-        #     # Backward compatibility with older pytorch versions:
-        #     if hasattr(target_layer, 'register_full_backward_hook'):
-        #         self.handles.append(
-        #             target_layer.register_full_backward_hook(
-        #                 self.save_gradient))
-        #     else:
-        #         self.handles.append(
-        #             target_layer.register_backward_hook(
-        #                 self.save_gradient))
         self.handles.append(target_layers.register_forward_hook(self.save_activation))
         self.handles.append(target_layers.register_full_backward_hook(self.save_gradient))
 
@@ -39,7 +21,6 @@ class ActivationsAndGradients:
         self.activations.append(activation.cpu().detach())
 
     def save_gradient(self, module, grad_input, grad_output):
-        # Gradients are computed in reverse order
         grad = grad_output[0]
         if self.reshape_transform is not None:
             grad = self.reshape_transform(grad)
@@ -70,9 +51,6 @@ class GradCAM:
         self.activations_and_grads = ActivationsAndGradients(
             self.model, target_layers, reshape_transform)
 
-    """ Get a vector of weights for every channel in the target layer.
-        Methods that return weights channels,
-        will typically need to only implement this function. """
 
     @staticmethod
     def get_cam_weights(grads):
@@ -104,10 +82,9 @@ class GradCAM:
                       for g in self.activations_and_grads.gradients]
         target_size = self.get_target_width_height(input_tensor)
         cam_per_target_layer = []
-        # Loop over the saliency image from every layer
         for layer_activations, layer_grads in zip(activations_list, grads_list):
             cam = self.get_cam_image(layer_activations, layer_grads)
-            cam[cam < 0] = 0  # works like mute the min-max scale in the function of scale_cam_image
+            cam[cam < 0] = 0
             scaled = self.scale_cam_image(cam, target_size)
             cam_per_target_layer.append(scaled[:, None, :])
         return cam_per_target_layer
@@ -133,7 +110,6 @@ class GradCAM:
     def __call__(self, input_tensor, target_category=None):
         if self.cuda:
             input_tensor = input_tensor.cuda()
-        # 正向传播得到网络输出logits(未经过softmax)
         output = self.activations_and_grads(input_tensor)
         if isinstance(target_category, int):
             target_category = [target_category] * input_tensor.size(0)
@@ -145,15 +121,6 @@ class GradCAM:
         self.model.zero_grad()
         loss = self.get_loss(output['out'], target_category)
         loss.backward(retain_graph=True)
-        # In most of the saliency attribution papers, the saliency is
-        # computed with a single target layer.
-        # Commonly it is the last convolutional layer.
-        # Here we support passing a list with multiple target layers.
-        # It will compute the saliency image for every image,
-        # and then aggregate them (with a default mean aggregation).
-        # This gives you more flexibility in case you just want to
-        # use all conv layers for example, all Batchnorm layers,
-        # or something else.
         cam_per_layer = self.compute_cam_per_layer(input_tensor)
         return self.aggregate_multi_layers(cam_per_layer)
 
@@ -166,7 +133,6 @@ class GradCAM:
     def __exit__(self, exc_type, exc_value, exc_tb):
         self.activations_and_grads.release()
         if isinstance(exc_value, IndexError):
-            # Handle IndexError here...
             print(
                 f"An exception occurred in CAM with block: {exc_type}. Message: {exc_value}")
             return True
@@ -176,14 +142,6 @@ def show_cam_on_image(img: np.ndarray,
                       mask: np.ndarray,
                       use_rgb: bool = False,
                       colormap: int = cv2.COLORMAP_JET) -> np.ndarray:
-    """ This function overlays the cam mask on the image as an heatmap.
-    By default the heatmap is in BGR format.
-    :param img: The base image in RGB or BGR format.
-    :param mask: The cam mask.
-    :param use_rgb: Whether to use an RGB or BGR heatmap, this should be set to True if 'img' is in RGB format.
-    :param colormap: The OpenCV colormap to be used.
-    :returns: The default image with the cam overlay.
-    """
     heatmap = cv2.applyColorMap(np.uint8(255 * mask), colormap)
     if use_rgb:
         heatmap = cv2.cvtColor(heatmap, cv2.COLOR_BGR2RGB)

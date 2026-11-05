@@ -78,19 +78,19 @@ class FSAS(nn.Module):
         self.patch_size = patch_size
 
     def forward(self, x):
-        hidden = self.to_hidden(x)  # (4,384,32,32)
+        hidden = self.to_hidden(x)
 
-        q, k, v = self.to_hidden_dw(hidden).chunk(3, dim=1)  # (4,128,32,32) (4,128,32,32) (4,128,32,32)
+        q, k, v = self.to_hidden_dw(hidden).chunk(3, dim=1)
 
         q_patch = rearrange(q, 'b c (h patch1) (w patch2) -> b c h w patch1 patch2', patch1=self.patch_size,
-                            patch2=self.patch_size)  # (4,128,4,4,8,8)
+                            patch2=self.patch_size)
         k_patch = rearrange(k, 'b c (h patch1) (w patch2) -> b c h w patch1 patch2', patch1=self.patch_size,
-                            patch2=self.patch_size)  # (4,128,4,4,8,8)
-        q_fft = torch.fft.rfft2(q_patch.float())  # (4,128,4,4,8,5)
-        k_fft = torch.fft.rfft2(k_patch.float())  # (4,128,4,4,8,5)
+                            patch2=self.patch_size)
+        q_fft = torch.fft.rfft2(q_patch.float())
+        k_fft = torch.fft.rfft2(k_patch.float())
 
-        out = q_fft * k_fft  # (4,128,4,4,8,5)
-        out = torch.fft.irfft2(out, s=(self.patch_size, self.patch_size))  # (4,128,4,4,8,8)
+        out = q_fft * k_fft
+        out = torch.fft.irfft2(out, s=(self.patch_size, self.patch_size))
         out = rearrange(out, 'b c h w patch1 patch2 -> b c (h patch1) (w patch2)', patch1=self.patch_size,
                         patch2=self.patch_size)
 

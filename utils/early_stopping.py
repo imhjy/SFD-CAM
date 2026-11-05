@@ -4,19 +4,8 @@ import os
 
 
 class EarlyStopping:
-    """Early stops the training if validation loss doesn't improve after a given patience."""
 
     def __init__(self, patience=7, verbose=False, delta=0):
-        """
-        Args:
-            save_path : 模型保存文件夹
-            patience (int): 耐心, 上次验证丢失改善后等待多长时间
-                            Default: 7
-            verbose (bool): 如果为 True，则为每个验证丢失改进打印一条消息
-                            Default: False
-            delta (float): 监控量的最小变化才符合改进条件
-                            Default: 0
-        """
         self.patience = patience
         self.verbose = verbose
         self.counter = 0

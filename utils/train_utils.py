@@ -1,6 +1,3 @@
-# -*- coding: utf-8 -*-
-# Author: Runsheng Xu <rxx3386@ucla.edu>, Hao Xiang <haxiang@g.ucla.edu>,
-# License: TDG-Attribution-NonCommercial-NoDistrib
 
 
 import glob
@@ -20,21 +17,8 @@ import torch.nn.init as init
 
 
 def load_saved_model(saved_path, model, optimizer=None, lr_scheduler=None, scaler=None,device='cuda'):
-    """
-    如果存在, 加载保存好的模型
 
-    Parameters
-    __________
-    saved_path : str
-       模型保存地址
-    model : model object
-        模型实例
 
-    Returns
-    -------
-    model : model object
-        加载好预训练参数的模型
-    """
     assert os.path.exists(saved_path), '{} not found'.format(saved_path)
 
     def findLastCheckpoint(save_dir):
@@ -61,19 +45,6 @@ def load_saved_model(saved_path, model, optimizer=None, lr_scheduler=None, scale
         print('resuming by loading epoch %d' % initial_epoch)
         checkpoint = torch.load(model_file, map_location='cpu')
         model.load_state_dict(checkpoint['model'], strict=False)
-        # if optimizer is not None:
-        #     try:
-        #         optimizer.load_state_dict(checkpoint['optimizer'])
-        #         # 因为optimizer加载参数时,tensor默认在CPU上
-        #         # 故需将所有的tensor都放到cuda,
-        #         # 否则: 在optimizer.step()处报错：
-        #         # RuntimeError: expected device cpu but got device cuda:0
-        #         for state in optimizer.state.values():
-        #             for k, v in state.items():
-        #                 if torch.is_tensor(v):
-        #                     state[k] = v.to(device)
-        #     except:
-        #         print("optimizer loading error")
         if lr_scheduler is not None:
             lr_scheduler.load_state_dict(checkpoint['lr_scheduler'])
         if scaler is not None:
@@ -87,14 +58,7 @@ def load_saved_model(saved_path, model, optimizer=None, lr_scheduler=None, scale
 
 
 def setup_train(hypes):
-    """
-    根据当前时间步长和模型名称为保存的模型创建文件夹
 
-    Parameters
-    ----------
-    hypes: dict
-        Config yaml dictionary for training:
-    """
     model_name = hypes['name']
     current_time = datetime.now()
 
@@ -112,7 +76,6 @@ def setup_train(hypes):
                 os.makedirs(full_path)
             except FileExistsError:
                 pass
-        # save the yaml file
         save_name = os.path.join(full_path, 'config.yaml')
         with open(save_name, 'w') as outfile:
             yaml.dump(hypes, outfile)
@@ -121,19 +84,8 @@ def setup_train(hypes):
 
 
 def create_model(hypes):
-    """
-    导入模块 “models.[model_name].py
 
-    Parameters
-    __________
-    hypes : dict
-        Dictionary containing parameters.
 
-    Returns
-    -------
-    model : opencood,object
-        Model object.
-    """
     backbone_name = hypes['model']['core_method']
     backbone_config = hypes['model']['args']
 
@@ -157,18 +109,7 @@ def create_model(hypes):
 
 
 def create_loss(hypes):
-    """
-    Create the loss function based on the given loss name.
 
-    Parameters
-    ----------
-    hypes : dict
-        Configuration params for training.
-    Returns
-    -------
-    criterion : opencood.object
-        The loss function.
-    """
     loss_func_name = hypes['loss']['core_method']
     loss_func_config = hypes['loss']['args']
 
@@ -193,16 +134,7 @@ def create_loss(hypes):
 
 
 def setup_optimizer(hypes, model):
-    """
-    创建优化器
 
-    Parameters
-    ----------
-    hypes : dict
-        The training configurations.
-    model : opencood model
-        The pytorch model
-    """
     method_dict = hypes['optimizer']
     optimizer_method = getattr(optim, method_dict['core_method'], None)
     print('优化器方法是: %s' % optimizer_method)
@@ -221,16 +153,8 @@ def setup_optimizer(hypes, model):
 
 
 def setup_lr_schedular(hypes, optimizer, n_iter_per_epoch):
-    """
-    Set up the learning rate schedular.
 
-    Parameters
-    ----------
-    hypes : dict
-        The training configurations.
 
-    optimizer : torch. Optimizer
-    """
     lr_schedule_config = hypes['lr_scheduler']
 
     if lr_schedule_config['core_method'] == 'step':
@@ -278,15 +202,8 @@ def setup_lr_schedular(hypes, optimizer, n_iter_per_epoch):
 
 
 def to_device(inputs, device):
-    """
-    将这个inputs结构全部送进device设备
-    Args:
-        inputs: 字典, 列表, 或其他
-        device: cuda:x/cpu
 
-    Returns:
 
-    """
     if isinstance(inputs, list):
         return [to_device(x, device) for x in inputs]
     elif isinstance(inputs, dict):
@@ -299,20 +216,12 @@ def to_device(inputs, device):
 
 
 def kaiming_weight_init(net):
-    """
-    kaiming 初始化
-    Args:
-        net: 模型实例
-    Returns:
 
-    """
-    # 进行权值初始化  如果不自己初始化，则使用的默认方法 init.kaiming_uniform_  0均值的正态分布
-    for m in net.modules():  # 递归获得net的所有子代Module
-        if isinstance(m, nn.Conv2d):  # 也可以使用torch.nn.init.  https://www.cnblogs.com/jfdwd/p/11269622.html
+    for m in net.modules():
+        if isinstance(m, nn.Conv2d):
             n = m.kernel_size[0] * m.kernel_size[1] * m.out_channels
-            m.weight.data.normal_(0, math.sqrt(2. / n))  # mean, std  从方差一致性出发
-            # leakyrelu的初始化 0均值的正态分布改为  std = sqrt(2/(1+a^2)*fan_in)
-        elif isinstance(m, nn.BatchNorm2d):  # 这里建议去学习一下BN的知识，有空我也会再写一篇
+            m.weight.data.normal_(0, math.sqrt(2. / n))
+        elif isinstance(m, nn.BatchNorm2d):
             m.weight.data.fill_(1)
             m.bias.data.zero_()
 
@@ -320,20 +229,11 @@ def kaiming_weight_init(net):
 
 
 def initialize_layers(m):
-    """
-    对卷积层、归一化层和激活函数层进行统一初始化。
-    说明：
-        - 卷积层：使用He/Kaiming初始化（适应ReLU激活）
-        - 归一化层（如BatchNorm）：gamma初始为1，beta初始为0
-        - 激活函数层（如ReLU）：无需参数初始化（无操作）
-    """
     if isinstance(m, nn.Conv2d):
-        # He/Kaiming初始化（针对ReLU激活）
         init.kaiming_normal_(m.weight, mode='fan_out')
         if m.bias is not None:
-            nn.init.zeros_(m.bias)  # 偏置初始化为0
+            nn.init.zeros_(m.bias)
     elif isinstance(m, (nn.BatchNorm2d, nn.GroupNorm, nn.LayerNorm)):
-        # 归一化层：缩放参数初始为1，偏移参数初始为0
         nn.init.ones_(m.weight)
         nn.init.zeros_(m.bias)
     elif isinstance(m, nn.Linear):

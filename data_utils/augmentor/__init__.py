@@ -10,15 +10,7 @@ __all__ = {
 
 
 def build_dataset_transformer(hypes, train=True):
-    """
-    创建数据集对应的增强器
-    Args:
-        hypes: 配置文件字典
-        train: 是否是训练模型
 
-    Returns:
-        需要的数据集
-    """
 
     dataset_augmentor = __all__[hypes['augmentor']['core_method']](
         train=train,

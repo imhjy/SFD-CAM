@@ -12,7 +12,6 @@ from .dice_coefficient_loss import multiclass_dice_coeff, build_target
 
 
 class SmoothedValue(object):
-    """跟踪一系列值，并提供对窗口或全局序列平均值上的平滑值的访问。"""
 
     def __init__(self, window_size=20, fmt=None):
         if fmt is None:
@@ -23,21 +22,16 @@ class SmoothedValue(object):
         self.fmt = fmt
 
     def update(self, value, n=1):
-        # 更新数值
         self.deque.append(value)
         self.count += n
         self.total += value * n
 
     def synchronize_between_processes(self):
-        """
-        同步进程数值
-        Warning: does not synchronize the deque!
-        """
         if not is_dist_avail_and_initialized():
             return
         t = torch.tensor([self.count, self.total], dtype=torch.float64, device='cuda')
-        dist.barrier()  # 阻塞进程，等待所有进程完成计算
-        dist.all_reduce(t)  # 把所有节点上计算好的数值进行累加，然后传递给所有的节点。
+        dist.barrier()
+        dist.all_reduce(t)
         t = t.tolist()
         self.count = int(t[0])
         self.total = t[1]
@@ -74,10 +68,6 @@ class SmoothedValue(object):
 
 
 class ConfusionMatrix(object):
-    """
-    混淆矩阵求指标
-    https://www.bilibili.com/video/BV19q4y1971Q
-    """
 
     def __init__(self, num_classes):
         self.num_classes = num_classes
@@ -86,12 +76,9 @@ class ConfusionMatrix(object):
     def update(self, a, b):
         n = self.num_classes
         if self.mat is None:
-            # 创建混淆矩阵
             self.mat = torch.zeros((n, n), dtype=torch.int64, device=a.device)
         with torch.no_grad():
-            # 寻找GT中为目标的像素索引
             k = (a >= 0) & (a < n)
-            # 统计像素真实类别a[k]被预测成类别b[k]的个数(这里的做法很巧妙)
             inds = n * a[k].to(torch.int64) + b[k]
             self.mat += torch.bincount(inds, minlength=n ** 2).reshape(n, n)
 
@@ -101,11 +88,8 @@ class ConfusionMatrix(object):
 
     def compute(self):
         h = self.mat.float()
-        # 计算全局预测准确率(混淆矩阵的对角线为预测正确的个数)
         acc_global = torch.diag(h).sum() / h.sum()
-        # 计算每个类别的准确率
         acc = torch.diag(h) / h.sum(1)
-        # 计算每个类别预测与真实目标的iou
         iu = torch.diag(h) / (h.sum(1) + h.sum(0) - torch.diag(h))
         return acc_global, acc, iu
 
@@ -131,13 +115,6 @@ class ConfusionMatrix(object):
 
 
 class DiceCoefficient(object):
-    """
-    求Dice系数
-    https://www.bilibili.com/video/BV1rq4y1w7xM
-    '''
-        Dice = \frac{2|X \cap Y|}{|X| + |Y|}
-    '''
-    """
 
     def __init__(self, num_classes: int = 2, ignore_index: int = -100):
         self.cumulative_dice = None
@@ -150,7 +127,6 @@ class DiceCoefficient(object):
             self.cumulative_dice = torch.zeros(1, dtype=pred.dtype, device=pred.device)
         if self.count is None:
             self.count = torch.zeros(1, dtype=pred.dtype, device=pred.device)
-        # 计算Dice分数，忽略背景
         pred = F.one_hot(pred.argmax(dim=1), self.num_classes).permute(0, 3, 1, 2).float()
         dice_target = build_target(target, self.num_classes, self.ignore_index)
         self.cumulative_dice += multiclass_dice_coeff(pred[:, 1:], dice_target[:, 1:], ignore_index=self.ignore_index)
@@ -182,17 +158,10 @@ class DiceCoefficient(object):
 
 class MetricLogger(object):
     def __init__(self, delimiter="\t"):
-        """
-            meters: 是一个字典, 托管了想要的字段
-            delimiter: 用于分割不同的指标值
-        """
-        self.meters = defaultdict(SmoothedValue)  # defaultdict 当访问不存在的键时会自动创建默认值
+        self.meters = defaultdict(SmoothedValue)
         self.delimiter = delimiter
 
     def update(self, **kwargs):
-        """
-        给self.meters中写字段
-        """
         for k, v in kwargs.items():
             if isinstance(v, torch.Tensor):
                 v = v.item()
@@ -208,9 +177,6 @@ class MetricLogger(object):
             type(self).__name__, attr))
 
     def __str__(self):
-        """
-        转换为string
-        """
         loss_str = []
         for name, meter in self.meters.items():
             loss_str.append(
@@ -256,13 +222,12 @@ class MetricLogger(object):
         MB = 1024.0 * 1024.0
         for obj in iterable:
             data_time.update(time.time() - end)
-            yield obj  # 返回 obj
+            yield obj
             iter_time.update(time.time() - end)
             if i % print_freq == 0:
                 eta_seconds = iter_time.global_avg * (len(iterable) - i)
-                eta_string = str(datetime.timedelta(seconds=int(eta_seconds)))  # 剩余时间
+                eta_string = str(datetime.timedelta(seconds=int(eta_seconds)))
                 if torch.cuda.is_available():
-                    # (第几个loader,剩余时间,其他需要看的参数,本次loader使用的时间/秒,处理数据的时间/秒,还能分配的显存/MB )
                     print(log_msg.format(
                         i, len(iterable), eta=eta_string,
                         meters=str(self),
@@ -289,9 +254,6 @@ def mkdir(path):
 
 
 def setup_for_distributed(is_master):
-    """
-    This function disables printing when not in master process
-    """
     import builtins as __builtin__
     builtin_print = __builtin__.print
 
